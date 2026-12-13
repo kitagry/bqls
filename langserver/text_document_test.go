@@ -52,3 +52,45 @@ func TestHandler_didSave_RefreshesDiagnosticsAfterTransientTableFetchFailure(t *
 		t.Errorf("diagnose() after didSave reported %+v, want no diagnostics once the table fetch succeeds", got[uri])
 	}
 }
+
+func TestHandler_didChange(t *testing.T) {
+	const uri lsp.DocumentURI = "file:///a.sql"
+	tests := map[string]struct {
+		changes  string
+		wantText string
+		wantDiag bool
+	}{
+		// A notification without changes has nothing to apply, so the
+		// document stays as it is.
+		"no content changes": {
+			changes:  `[]`,
+			wantText: "SELECT 1",
+		},
+		// With full document sync, each change holds the whole text, and
+		// the last one is the latest.
+		"several content changes": {
+			changes:  `[{"text":"SELECT 2"},{"text":"SELECT 3"}]`,
+			wantText: "SELECT 3",
+			wantDiag: true,
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			h := newTestHandlerWithFile(t, uri, "SELECT 1")
+			h.diagnosticRequest = make(chan lsp.DocumentURI, 1)
+
+			raw := json.RawMessage(fmt.Sprintf(`{"textDocument":{"uri":%q,"version":2},"contentChanges":%s}`, uri, tt.changes))
+			if _, err := h.handleTextDocumentDidChange(t.Context(), nil, &jsonrpc2.Request{Params: &raw}); err != nil {
+				t.Fatalf("handleTextDocumentDidChange() error = %v", err)
+			}
+
+			if got, _ := h.project.GetFile(uri); got != tt.wantText {
+				t.Errorf("text after didChange = %q, want %q", got, tt.wantText)
+			}
+			if gotDiag := len(h.diagnosticRequest) == 1; gotDiag != tt.wantDiag {
+				t.Errorf("diagnostics requested = %t, want %t", gotDiag, tt.wantDiag)
+			}
+		})
+	}
+}

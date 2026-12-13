@@ -33,7 +33,13 @@ func (h *Handler) handleTextDocumentDidChange(ctx context.Context, conn *jsonrpc
 		return nil, err
 	}
 
-	h.updateDocument(params.TextDocument.URI, params.ContentChanges[0].Text, params.TextDocument.Version)
+	if len(params.ContentChanges) == 0 {
+		return nil, nil
+	}
+	// The server asks for full document sync, so the last change holds the
+	// latest whole text.
+	last := params.ContentChanges[len(params.ContentChanges)-1]
+	h.updateDocument(params.TextDocument.URI, last.Text, params.TextDocument.Version)
 
 	return nil, nil
 }
