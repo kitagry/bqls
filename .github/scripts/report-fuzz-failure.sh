@@ -53,7 +53,7 @@ fi
 
 body=$(cat <<BODY
 $marker
-The scheduled fuzz run failed.
+A run of the fuzz workflow failed.
 
 - Run: $run_url
 - Fuzz function: \`$name\`
