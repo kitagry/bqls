@@ -121,10 +121,15 @@ func TestUTF16PositionToBytePosition(t *testing.T) {
 			pos:  lsp.Position{Line: 0, Character: 10},
 			want: lsp.Position{Line: 0, Character: 5},
 		},
-		"beyond the last line": {
-			src:  "SELECT 1",
+		"beyond the last line is clamped to the end": {
+			src:  "SELECT 1\n'あ'",
 			pos:  lsp.Position{Line: 3, Character: 2},
-			want: lsp.Position{Line: 3, Character: 2},
+			want: lsp.Position{Line: 1, Character: 5},
+		},
+		"before the first line is clamped to the start": {
+			src:  "SELECT 1",
+			pos:  lsp.Position{Line: -1, Character: 2},
+			want: lsp.Position{Line: 0, Character: 0},
 		},
 	}
 

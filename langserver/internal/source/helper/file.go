@@ -99,10 +99,16 @@ func (c PositionConverter) ToUTF16(pos lsp.Position) lsp.Position {
 }
 
 // FromUTF16 converts a UTF-16-column position. A column past the end of its
-// line is clamped to the line end; a line outside src is returned unchanged.
+// line is clamped to the line end. A line outside src is clamped to the start
+// or the end of src, because the position comes from the client and is turned
+// into a byte offset to slice src with.
 func (c PositionConverter) FromUTF16(pos lsp.Position) lsp.Position {
-	if pos.Line < 0 || pos.Line >= len(c.lines) {
-		return pos
+	if pos.Line < 0 {
+		return lsp.Position{}
+	}
+	if pos.Line >= len(c.lines) {
+		last := len(c.lines) - 1
+		return lsp.Position{Line: last, Character: len(c.lines[last])}
 	}
 	line := c.lines[pos.Line]
 	units := 0
