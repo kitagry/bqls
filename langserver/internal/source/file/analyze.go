@@ -3,9 +3,11 @@ package file
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 
 	bq "cloud.google.com/go/bigquery"
 	googlesql "github.com/goccy/go-googlesql"
@@ -618,7 +620,23 @@ func maskOutside(rawText string, start, end int) string {
 	return b.String()
 }
 
+// go-googlesql frees the wasm memory behind its parser and analyzer outputs
+// only from finalizers, and the Go GC does not run often enough on its own:
+// the wasm heap grows by about 0.4 MB per parse until it passes 2 GiB, where
+// go-googlesql panics (https://github.com/goccy/go-googlesql/issues/10).
+// Running a GC every parsesPerGC parses keeps the heap at a few hundred MB for
+// well under 1% of the parse time.
+// https://github.com/kitagry/bqls/issues/805
+const parsesPerGC = 100
+
+var parses atomic.Int64
+
+// The count is per parse rather than per ParseFile, because one ParseFile parses
+// and analyzes the source again for every fix-up pass.
 func (a *Analyzer) parseScript(src string) (*googlesql.ASTScript, error) {
+	if parses.Add(1)%parsesPerGC == 0 {
+		runtime.GC()
+	}
 	return ParseScript(src)
 }
 
