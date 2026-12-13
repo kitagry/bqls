@@ -202,17 +202,25 @@ func (h *Handler) dryrun(ctx context.Context, uri lsp.DocumentURI) (*bq.JobStatu
 	return js, nil
 }
 
-// requestDiagnostics queues uri for scheduleDiagnostics without blocking past
-// Close or the cancellation of ctx, since diagnosticRequest is a small
-// buffered channel.
 func (h *Handler) requestDiagnostics(ctx context.Context, uri lsp.DocumentURI) {
+	h.sendRequest(ctx, h.diagnosticRequest, uri)
+}
+
+func (h *Handler) requestDryRun(ctx context.Context, uri lsp.DocumentURI) {
+	h.sendRequest(ctx, h.dryrunRequest, uri)
+}
+
+// sendRequest queues uri on one of the request channels Close closes, without
+// panicking after Close or blocking past it or the cancellation of ctx, since
+// the channels are small and buffered.
+func (h *Handler) sendRequest(ctx context.Context, ch chan<- lsp.DocumentURI, uri lsp.DocumentURI) {
 	h.closeMu.RLock()
 	defer h.closeMu.RUnlock()
 	if h.closed {
 		return
 	}
 	select {
-	case h.diagnosticRequest <- uri:
+	case ch <- uri:
 	case <-h.closing:
 	case <-ctx.Done():
 	}

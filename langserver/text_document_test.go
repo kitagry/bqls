@@ -1,6 +1,7 @@
 package langserver
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"testing"
@@ -90,6 +91,57 @@ func TestHandler_didChange(t *testing.T) {
 			}
 			if gotDiag := len(h.diagnosticRequest) == 1; gotDiag != tt.wantDiag {
 				t.Errorf("diagnostics requested = %t, want %t", gotDiag, tt.wantDiag)
+			}
+		})
+	}
+}
+
+func newClosableTestHandler(t *testing.T, uri lsp.DocumentURI) *Handler {
+	t.Helper()
+	bqClient := mock_bigquery.NewMockClient(gomock.NewController(t))
+	bqClient.EXPECT().Close().Return(nil).AnyTimes()
+	p := source.NewProjectWithBQClient("/", bqClient, logrus.New())
+	if err := p.UpdateFile(uri, "SELECT 1", 1); err != nil {
+		t.Fatal(err)
+	}
+	// No scheduler consumes diagnosticRequest.
+	h := newHandler(logrus.New(), "test")
+	h.project = p
+	return h
+}
+
+func documentSyncNotifications(uri lsp.DocumentURI) map[string]func(h *Handler, ctx context.Context) error {
+	return map[string]func(h *Handler, ctx context.Context) error{
+		"didOpen": func(h *Handler, ctx context.Context) error {
+			raw := json.RawMessage(fmt.Sprintf(`{"textDocument":{"uri":%q,"version":2,"text":"SELECT 2"}}`, uri))
+			_, err := h.handleTextDocumentDidOpen(ctx, nil, &jsonrpc2.Request{Params: &raw})
+			return err
+		},
+		"didChange": func(h *Handler, ctx context.Context) error {
+			raw := json.RawMessage(fmt.Sprintf(`{"textDocument":{"uri":%q,"version":2},"contentChanges":[{"text":"SELECT 2"}]}`, uri))
+			_, err := h.handleTextDocumentDidChange(ctx, nil, &jsonrpc2.Request{Params: &raw})
+			return err
+		},
+		"didSave": func(h *Handler, ctx context.Context) error {
+			raw := json.RawMessage(fmt.Sprintf(`{"textDocument":{"uri":%q}}`, uri))
+			_, err := h.handleTextDocumentDidSave(ctx, nil, &jsonrpc2.Request{Params: &raw})
+			return err
+		},
+	}
+}
+
+func TestHandler_documentSync_AfterClose(t *testing.T) {
+	const uri lsp.DocumentURI = "file:///a.sql"
+	for name, send := range documentSyncNotifications(uri) {
+		t.Run(name, func(t *testing.T) {
+			h := newClosableTestHandler(t, uri)
+			if err := h.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			// A send on a request channel Close has closed would panic here.
+			if err := send(h, t.Context()); err != nil {
+				t.Fatalf("%s after Close error = %v", name, err)
 			}
 		})
 	}
