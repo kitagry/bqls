@@ -1,0 +1,4 @@
+go test fuzz v1
+string("SELECT x, '''\n-- bqls:ignore otS x WHERE x = CAST(NULL AS INT64)")
+int(2)
+int(60)
