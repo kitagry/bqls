@@ -18,7 +18,7 @@ func (h *Handler) handleTextDocumentDidOpen(ctx context.Context, conn *jsonrpc2.
 		return nil, err
 	}
 
-	h.updateDocument(params.TextDocument.URI, params.TextDocument.Text, params.TextDocument.Version)
+	h.updateDocument(ctx, params.TextDocument.URI, params.TextDocument.Text, params.TextDocument.Version)
 
 	return nil, nil
 }
@@ -39,7 +39,7 @@ func (h *Handler) handleTextDocumentDidChange(ctx context.Context, conn *jsonrpc
 	// The server asks for full document sync, so the last change holds the
 	// latest whole text.
 	last := params.ContentChanges[len(params.ContentChanges)-1]
-	h.updateDocument(params.TextDocument.URI, last.Text, params.TextDocument.Version)
+	h.updateDocument(ctx, params.TextDocument.URI, last.Text, params.TextDocument.Version)
 
 	return nil, nil
 }
@@ -70,13 +70,13 @@ func (h *Handler) handleTextDocumentDidSave(ctx context.Context, conn *jsonrpc2.
 	}
 
 	h.project.InvalidateDiagnostics(params.TextDocument.URI)
-	h.diagnosticRequest <- params.TextDocument.URI
-	h.dryrunRequest <- params.TextDocument.URI
+	h.requestDiagnostics(ctx, params.TextDocument.URI)
+	h.requestDryRun(ctx, params.TextDocument.URI)
 
 	return nil, nil
 }
 
-func (h *Handler) updateDocument(uri lsp.DocumentURI, text string, version int) {
+func (h *Handler) updateDocument(ctx context.Context, uri lsp.DocumentURI, text string, version int) {
 	h.project.UpdateFile(uri, text, version)
-	h.diagnosticRequest <- uri
+	h.requestDiagnostics(ctx, uri)
 }

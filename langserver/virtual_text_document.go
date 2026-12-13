@@ -28,7 +28,7 @@ func (h *Handler) handleVirtualTextDocument(ctx context.Context, conn *jsonrpc2.
 	}
 
 	if h.initializeParams.InitializationOptions.SupportsAsyncVirtualTextDocument {
-		h.virtualTextDocumentRequest <- params.TextDocument.URI
+		h.sendRequest(ctx, h.virtualTextDocumentRequest, params.TextDocument.URI)
 		return lsp.VirtualTextDocument{Pending: true}, nil
 	}
 
