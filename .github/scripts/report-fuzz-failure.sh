@@ -23,14 +23,18 @@ failure=$(sed -n '/^--- FAIL/,$p' "$log")
 
 input=$(grep -oE 'Failing input written to [^ ]+' "$log" | head -n 1 | sed 's/^Failing input written to //' || true)
 
-frame=$(grep -oE 'github\.com/kitagry/bqls[^ (]*\(' "$log" | head -n 1 | sed 's/($//' || true)
-test_line=$(grep -oE '[A-Za-z0-9_]+_test\.go:[0-9]+: ' "$log" | head -n 1 | sed 's/: $//' || true)
+# Up to the last "(" of the frame, so that a method keeps its receiver, as in
+# pkg.(*T).Method, instead of being cut at "pkg.(".
+frame=$(grep -oE 'github\.com/kitagry/bqls[^[:space:]]*\(' "$log" | head -n 1 | sed 's/($//' || true)
+test_line=$(printf '%s\n' "$failure" | grep -oE '[A-Za-z0-9_]+_test\.go:[0-9]+: ' | head -n 1 | sed 's/: $//' || true)
 if [ -n "$frame" ]; then
 	where="panic in $frame"
 elif [ -n "$test_line" ]; then
 	where="failure at $test_line"
 elif grep -q 'fuzzing process hung or terminated unexpectedly' "$log"; then
 	where="fuzzing process hung or terminated unexpectedly"
+elif ! grep -qE '^(FAIL|ok|PASS)' "$log"; then
+	where="fuzzing did not finish within the step timeout"
 else
 	where="unknown failure"
 fi
@@ -41,12 +45,14 @@ marker="<!-- fuzz-signature: $signature -->"
 # frame on, without the indentation go test adds.
 head_lines=$(printf '%s\n' "$failure" | grep -m 1 -E 'panic: |_test\.go:[0-9]+: |fuzzing process' | sed -E 's/^ +//' || true)
 if [ -n "$frame" ]; then
-	head_lines+=$'\n'$(printf '%s\n' "$failure" | grep -m 1 -A 9 -F "$frame(" | sed -E 's/^ {4,12}//')
+	# From the log, not $failure: a crash of the go test process itself prints
+	# no "--- FAIL" line, and the frame may be outside the tail kept for it.
+	head_lines+=$'\n'$(grep -m 1 -A 9 -F "$frame(" "$log" | sed -E 's/^ {4,12}//')
 fi
 [ -n "$head_lines" ] || head_lines=$(printf '%s\n' "$failure" | head -n 15)
 
 if [ -n "$input" ]; then
-	input_line="\`$input\` (in the \`fuzz-$name\` artifact of the run)"
+	input_line="\`$input\` (in the \`fuzz-$name-${GITHUB_RUN_ATTEMPT:-1}\` artifact of the run)"
 else
 	input_line="none was written (the failure is in the seed corpus, or the fuzzing process crashed)"
 fi
@@ -60,9 +66,9 @@ A run of the fuzz workflow failed.
 - Failing input: $input_line
 - Signature: \`$signature\`
 
-\`\`\`
+~~~~
 $head_lines
-\`\`\`
+~~~~
 
 To reproduce, download the input from the run's artifact into the package's \`testdata/fuzz/$name/\` and run \`go test -run=$name/<file name>\`. Commit the input with the fix, so that \`go test\` keeps checking it.
 BODY
