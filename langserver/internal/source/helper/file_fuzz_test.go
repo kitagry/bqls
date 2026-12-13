@@ -31,7 +31,10 @@ var positionSeeds = []string{
 //   - A column past the end of its line is clamped to the line end, and a
 //     negative column to the line start.
 //   - Lines are split on "\n" only, so the "\r" of CRLF is the last character
-//     of its line, and a position on a line outside src is returned unchanged.
+//     of its line.
+//   - FromUTF16, which takes positions from the client, clamps a position on a
+//     line before src to the start of src and one after src to its end.
+//     ToUTF16 returns a position on a line outside src unchanged.
 func FuzzPositionConverter(f *testing.F) {
 	for _, src := range positionSeeds {
 		f.Add(src, 0, 0)
@@ -63,8 +66,13 @@ func FuzzPositionConverter(f *testing.F) {
 			if got := conv.ToUTF16(pos); got != pos {
 				t.Fatalf("ToUTF16(%v) on %q = %v, want it unchanged", pos, src, got)
 			}
-			if got := conv.FromUTF16(pos); got != pos {
-				t.Fatalf("FromUTF16(%v) on %q = %v, want it unchanged", pos, src, got)
+			last := len(lines) - 1
+			want := lsp.Position{Line: last, Character: len(lines[last])}
+			if line < 0 {
+				want = lsp.Position{}
+			}
+			if got := conv.FromUTF16(pos); got != want {
+				t.Fatalf("FromUTF16(%v) on %q = %v, want %v", pos, src, got, want)
 			}
 			return
 		}
@@ -98,11 +106,13 @@ func FuzzPositionConverter(f *testing.F) {
 // text, including its end, and the UTF-16 column of each. An invalid byte is
 // one character, as JSON encoding turns it into one U+FFFD for the client.
 func lineBoundaries(text string) (bytes, units []int) {
-	for i := range text {
+	n := 0
+	for i, r := range text {
 		bytes = append(bytes, i)
-		units = append(units, len(utf16.Encode([]rune(text[:i]))))
+		units = append(units, n)
+		n += len(utf16.Encode([]rune{r}))
 	}
-	return append(bytes, len(text)), append(units, len(utf16.Encode([]rune(text))))
+	return append(bytes, len(text)), append(units, n)
 }
 
 func TestPositionConverter_CRLF(t *testing.T) {
