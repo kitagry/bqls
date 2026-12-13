@@ -15,7 +15,7 @@ name=$1
 log=$2
 label=fuzz-failure
 assignee=kitagry
-run_url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-kitagry/bqls}/actions/runs/${GITHUB_RUN_ID:-0}"
+run_url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-kitagry/bqls}/actions/runs/${GITHUB_RUN_ID:-0}/attempts/${GITHUB_RUN_ATTEMPT:-1}"
 
 # The report starts at the first failure; earlier lines are progress output.
 failure=$(sed -n '/^--- FAIL/,$p' "$log")
