@@ -1,0 +1,79 @@
+name: fuzz
+on:
+  schedule:
+    # Mondays at 03:00 JST.
+    - cron: "0 18 * * 0"
+  workflow_dispatch:
+    inputs:
+      self_test:
+        description: Run only FuzzSelfTest, which always fails, to check the failure reporting
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Runs that report the same failure at the same time would both open an issue.
+concurrency:
+  group: fuzz
+
+jobs:
+  fuzz:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.job_timeout }}
+    permissions:
+      contents: read
+      issues: write
+    env:
+      NAME: ${{ matrix.name }}
+      PACKAGE: ${{ matrix.package }}
+      BQLS_FUZZ_SELF_TEST: ${{ inputs.self_test && '1' || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.self_test && '[{"name":"FuzzSelfTest","package":".","fuzztime":"1m","parallel":4,"timeout":10,"job_timeout":20}]' || '[{"name":"FuzzPositionConverter","package":"./langserver/internal/source/helper","fuzztime":"5m","parallel":4,"timeout":15,"job_timeout":25},{"name":"FuzzBytePosition","package":"./langserver/internal/source/file","fuzztime":"5m","parallel":4,"timeout":15,"job_timeout":25},{"name":"FuzzHandlers","package":"./langserver","fuzztime":"40m","parallel":2,"timeout":55,"job_timeout":70}]') }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: fuzz
+        id: fuzz
+        # A step timeout, unlike the job's, lets the steps below report it.
+        timeout-minutes: ${{ matrix.timeout }}
+        env:
+          FUZZTIME: ${{ matrix.fuzztime }}
+          PARALLEL: ${{ matrix.parallel }}
+        run: |
+          set -o pipefail
+          go test -run '^$' -fuzz "^${NAME}\$" -fuzztime "$FUZZTIME" -parallel "$PARALLEL" "$PACKAGE" 2>&1 | tee "$RUNNER_TEMP/fuzz.log"
+      - name: collect the failing inputs
+        if: ${{ !cancelled() && (steps.fuzz.outcome == 'failure' || steps.fuzz.outcome == 'cancelled') }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/artifact"
+          # Only the inputs this run wrote; the committed corpus is in the repository.
+          git ls-files --others --exclude-standard -- "$PACKAGE/testdata/fuzz/$NAME" |
+            while read -r f; do
+              cp "$f" "$RUNNER_TEMP/artifact/"
+              # A crashed or hung fuzzing process leaves no stack in the log, so
+              # run the input once more to get it.
+              echo "=== go test -run ^$NAME/$(basename "$f")\$" >> "$RUNNER_TEMP/fuzz.log"
+              go test -timeout 2m -run "^$NAME/$(basename "$f")\$" "$PACKAGE" >> "$RUNNER_TEMP/fuzz.log" 2>&1 || true
+            done
+          cp "$RUNNER_TEMP/fuzz.log" "$RUNNER_TEMP/artifact/"
+      - name: upload the failing inputs
+        if: ${{ !cancelled() && (steps.fuzz.outcome == 'failure' || steps.fuzz.outcome == 'cancelled') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.name }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/artifact
+      - name: report the failure
+        if: ${{ !cancelled() && (steps.fuzz.outcome == 'failure' || steps.fuzz.outcome == 'cancelled') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: .github/scripts/report-fuzz-failure.sh "$NAME" "$RUNNER_TEMP/fuzz.log"
