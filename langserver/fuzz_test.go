@@ -12,10 +12,8 @@ import (
 	"io/fs"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"cloud.google.com/go/bigquery"
@@ -43,15 +41,7 @@ func FuzzHandlers(f *testing.F) {
 		}
 	}
 
-	var runs atomic.Int64
 	f.Fuzz(func(t *testing.T, src string, line, character int) {
-		// The wasm memory of go-googlesql is freed only by finalizers, and it
-		// fills up within a few thousand runs without a GC.
-		// https://github.com/kitagry/bqls/issues/805
-		if runs.Add(1)%gcInterval == 0 {
-			runtime.GC()
-		}
-
 		const uri lsp.DocumentURI = "file:///fuzz.sql"
 		h := newFuzzHandler(t, uri, src)
 		ctx := t.Context()
@@ -76,10 +66,7 @@ func FuzzHandlers(f *testing.F) {
 	})
 }
 
-const (
-	seedSampleRate = 25
-	gcInterval     = 200
-)
+const seedSampleRate = 25
 
 func newFuzzHandler(t *testing.T, uri lsp.DocumentURI, src string) *Handler {
 	t.Helper()
