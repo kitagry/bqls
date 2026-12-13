@@ -2818,6 +2818,9 @@ func errorByteOffset(src string, position lsp.Position) (int, bool) {
 }
 
 func byteOffsetToPosition(sql string, offset int) (lsp.Position, bool) {
+	if offset < 0 {
+		return lsp.Position{}, false
+	}
 	lines := strings.Split(sql, "\n")
 
 	line := 0
