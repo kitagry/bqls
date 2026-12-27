@@ -9,14 +9,20 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "daily"
+    cooldown:
+      default-days: 10
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "daily"
+    cooldown:
+      default-days: 10
   - package-ecosystem: "npm"
     directory: "/editors/vscode"
     schedule:
       interval: "daily"
+    cooldown:
+      default-days: 10
     ignore:
       # @types/vscode must not exceed engines.vscode, or vsce package/publish
       # fails. Bump both together by hand when raising the minimum VS Code.
