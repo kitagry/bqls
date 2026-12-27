@@ -101,7 +101,7 @@ go install
 
 You can use [bqls.nvim](https://github.com/kitagry/bqls.nvim) to integrate BigQuery with Neovim.
 
-You can specify your BigQuery Project ID and location in the configuration. If not specified, the plugin will use `gcloud config get project` for the Project ID and `US` as the default location.
+You can specify your BigQuery Project ID and location in the configuration. The project ID defaults to `gcloud config get project`. Leave the location empty to let [BigQuery choose the job location](https://docs.cloud.google.com/bigquery/docs/locations#default_location) from the referenced datasets. If BigQuery cannot infer a location, it uses its configured default or `US`.
 
 ```lua
 require("lspconfig").bqls.setup({

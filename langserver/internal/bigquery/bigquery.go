@@ -13,10 +13,7 @@ import (
 	"google.golang.org/api/cloudresourcemanager/v1"
 	datacatalog "google.golang.org/api/datacatalog/v1"
 	"google.golang.org/api/iterator"
-)
-
-const (
-	defaultLocation = "US" // Default location for BigQuery if not specified
+	"google.golang.org/api/option"
 )
 
 // TableSearchResult holds the project/dataset/table identifiers for a search hit.
@@ -83,7 +80,7 @@ const authRetryInterval = 10 * time.Second
 // New creates a Client. When onAuthError is not nil, missing or expired
 // credentials don't fail it: onAuthError is called on an authentication error
 // instead, and the client picks up a new login without a restart.
-func New(ctx context.Context, projectID, location string, withCache bool, looger *logrus.Logger, onAuthError func(err error)) (Client, error) {
+func New(ctx context.Context, projectID, location string, withCache bool, looger *logrus.Logger, onAuthError func(err error), opts ...option.ClientOption) (Client, error) {
 	if projectID == "" {
 		var err error
 		projectID, err = getDefaultProjectID(ctx, looger)
@@ -92,17 +89,13 @@ func New(ctx context.Context, projectID, location string, withCache bool, looger
 		}
 	}
 
-	if location == "" {
-		location = defaultLocation
-	}
-
 	var client Client
 	var err error
 	if onAuthError == nil {
-		client, err = newClient(ctx, projectID, location)
+		client, err = newClient(ctx, projectID, location, opts...)
 	} else {
 		client, err = NewAuthGuard(ctx, projectID, func(ctx context.Context) (Client, error) {
-			return newClient(ctx, projectID, location)
+			return newClient(ctx, projectID, location, opts...)
 		}, onAuthError, authRetryInterval)
 	}
 	if err != nil {
@@ -120,13 +113,13 @@ func New(ctx context.Context, projectID, location string, withCache bool, looger
 	return client, nil
 }
 
-func newClient(ctx context.Context, projectID, location string) (Client, error) {
-	cloudresourcemanagerService, err := cloudresourcemanager.NewService(ctx)
+func newClient(ctx context.Context, projectID, location string, opts ...option.ClientOption) (Client, error) {
+	cloudresourcemanagerService, err := cloudresourcemanager.NewService(ctx, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("cloudresourcemanager.NewService: %w", err)
 	}
 
-	bqClient, err := bigquery.NewClient(ctx, projectID)
+	bqClient, err := bigquery.NewClient(ctx, projectID, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("bigquery.NewClient: %w", err)
 	}

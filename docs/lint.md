@@ -523,7 +523,7 @@ Directories are searched recursively for `*.sql` files (skipping directories who
 | Flag | Description |
 | --- | --- |
 | `--project` | BigQuery project ID. Defaults to `gcloud config get project`. |
-| `--location` | BigQuery location. Defaults to `US`. |
+| `--location` | BigQuery job location. Leave empty for automatic selection by BigQuery. |
 | `--enable <rule>` / `--disable <rule>` | Turn a rule on or off. Repeatable; the last one wins. Takes precedence over the config file. |
 | `--config <path>` | Use this config file for every input instead of looking up `.bqls.yaml`. |
 | `--fix` | Apply the quick fixes (the first one of each finding) and write the files back, then report the findings that are left. Each changed file gets a line on stderr such as `bqls lint: queries/a.sql: fixed 2 findings (in-null, not-in-nullable)`, so stdout keeps only the findings; nothing is printed for a file that needs no fix. With `-`, the fixed SQL is printed to stdout and the findings go to stderr. A fix that overlaps another fix in the same file is skipped (noted on stderr) and its finding is reported; running `--fix` again applies it. A file that cannot be written back is reported (and dry-run) as it is on disk, and the write error makes the exit code `2`. |
