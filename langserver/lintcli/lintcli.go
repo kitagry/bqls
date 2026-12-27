@@ -60,7 +60,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	fset := flag.NewFlagSet("bqls lint", flag.ContinueOnError)
 	fset.SetOutput(stderr)
 	project := fset.String("project", "", "BigQuery project ID (default: the gcloud default project)")
-	location := fset.String("location", "", "BigQuery location (default: US)")
+	location := fset.String("location", "", "BigQuery job location (default: determined by BigQuery)")
 	format := fset.String("format", "text", "output format: text, json, or github")
 	configPath := fset.String("config", "", "config file to use instead of looking up "+lint.ConfigFileName+" from each file's directory to the repository root")
 	fix := fset.Bool("fix", false, "apply suggested fixes, write the files back (stdin: print the fixed SQL), and report what is left")
