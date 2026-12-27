@@ -12,7 +12,7 @@ require (
 )
 
 require (
-	cloud.google.com/go/auth v0.24.7
+	cloud.google.com/go/auth v0.24.8
 	cloud.google.com/go/bigquery v1.87.0
 	github.com/goccy/go-googlesql v0.4.0
 	github.com/golang/mock v1.6.0
