@@ -183,7 +183,7 @@
 		"vscode-languageclient": "^12.0.0"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.8",
+		"@biomejs/biome": "^2.6.11",
 		"@types/node": "^26.6.6",
 		"@types/vscode": "~1.91.0",
 		"@vscode/vsce": "^4.1.1",
